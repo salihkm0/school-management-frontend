@@ -195,8 +195,12 @@ const MyChildrenPage = () => {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {myChildren.map((child) => {
-            const attendancePercentage = child.attendancePercentage || 85
-            const performanceGrade = child.performanceGrade || 'B+'
+            const attendancePercentage = child.attendance?.percentage ?? child.academicSummary?.attendancePercentage ?? child.attendancePercentage ?? 0
+            const hasExams = (child.examPerformance?.examCount ?? child.academicSummary?.examsTaken ?? 0) > 0
+            const performanceGrade = hasExams
+              ? (child.examPerformance?.grade || child.academicSummary?.overallGrade || 'N/A')
+              : (child.performanceGrade || 'N/A')
+            const childClassName = child.classId?.displayName || (child.classId ? `${child.classId.name} ${child.classId.section || ''}`.trim() : `${child.className || ''} ${child.division || ''}`.trim()) || 'N/A'
             const childId = child._id || child.studentId
             
             return (
@@ -213,7 +217,7 @@ const MyChildrenPage = () => {
                       <div>
                         <h3 className="text-sm font-semibold text-gray-900">{child.fullName || child.studentName}</h3>
                         <div className="flex flex-wrap gap-2 text-xs text-gray-500 mt-0.5">
-                          <span>Class: {child.className || 'N/A'}</span>
+                          <span>Class: {childClassName}</span>
                           <span>•</span>
                           <span>Roll: {child.rollNumber || 'N/A'}</span>
                           <span>•</span>
@@ -260,18 +264,19 @@ const MyChildrenPage = () => {
                     <div className="bg-gray-50 rounded-lg p-3">
                       <p className="text-xs text-gray-500">Attendance</p>
                       <p className={`text-lg font-bold ${getAttendanceColor(attendancePercentage)}`}>
-                        {attendancePercentage}%
+                        {Number(attendancePercentage).toFixed(1)}%
                       </p>
                       <div className="w-full bg-gray-200 rounded-full h-1.5 mt-2">
                         <div 
                           className={`h-1.5 rounded-full ${attendancePercentage >= 75 ? 'bg-emerald-500' : attendancePercentage >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`}
-                          style={{ width: `${attendancePercentage}%` }}
+                          style={{ width: `${Math.min(attendancePercentage, 100)}%` }}
                         />
                       </div>
                     </div>
                     <div className="bg-gray-50 rounded-lg p-3 text-center">
                       <p className="text-xs text-gray-500">Performance</p>
-                      <p className={`text-lg font-bold inline-block px-2 py-0.5 rounded-md ${
+                      <p className={`text-lg font-bold inline-block px-2 py-0.5 rounded-md mt-1 ${
+                        performanceGrade === 'N/A' ? 'bg-gray-100 text-gray-600' :
                         performanceGrade.startsWith('A') ? 'bg-emerald-100 text-emerald-700' :
                         performanceGrade.startsWith('B') ? 'bg-blue-100 text-blue-700' :
                         'bg-amber-100 text-amber-700'

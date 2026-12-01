@@ -1,7 +1,7 @@
 // src/pages/parent/MyChildResultsPage.jsx
 import React, { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AcademicCapIcon,
   ArrowLeftIcon,
@@ -13,12 +13,14 @@ import {
   ChartBarIcon
 } from '@heroicons/react/24/outline'
 import { fetchMyChildren } from '../../store/slices/parentSlice'
+import api from '../../services/api'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import * as XLSX from 'xlsx'
 
 const MyChildResultsPage = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   
   const { myChildren, isLoading: childrenLoading } = useSelector((state) => state.parents || { myChildren: [] })
   
@@ -34,11 +36,15 @@ const MyChildResultsPage = () => {
 
   useEffect(() => {
     if (myChildren.length > 0 && !selectedChild) {
-      const firstChild = myChildren[0]
-      setSelectedChild(firstChild)
-      loadResults(firstChild._id || firstChild.studentId)
+      const requestedStudentId = searchParams.get('studentId')
+      const matchedChild = requestedStudentId
+        ? myChildren.find(c => (c._id || c.studentId) === requestedStudentId)
+        : null
+      const targetChild = matchedChild || myChildren[0]
+      setSelectedChild(targetChild)
+      loadResults(targetChild._id || targetChild.studentId)
     }
-  }, [myChildren])
+  }, [myChildren, searchParams])
 
   const loadChildren = async () => {
     await dispatch(fetchMyChildren())
@@ -61,22 +67,16 @@ const MyChildResultsPage = () => {
   const loadResults = async (childId) => {
     setIsLoading(true)
     try {
-      const token = localStorage.getItem('token')
-      
-      const examsResponse = await fetch('http://localhost:5055/api/exams?limit=100', {
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-      })
-      const examsData = await examsResponse.json()
-      const publishedExams = examsData.data?.filter(exam => exam.overallStatus === 'published') || []
+      const examsResponse = await api.get('/exams?limit=100')
+      const examsData = examsResponse.data
+      const publishedExams = examsData.data?.filter(exam => exam.overallStatus === 'published' || exam.resultsPublished === true) || []
       
       const resultsList = []
       
       for (const exam of publishedExams) {
         try {
-          const marksResponse = await fetch(`http://localhost:5055/api/marks/result/${exam._id}/${childId}`, {
-            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-          })
-          const marksData = await marksResponse.json()
+          const marksResponse = await api.get(`/marks/result/${exam._id}/${childId}`)
+          const marksData = marksResponse.data
           
           if (marksData && marksData.data && marksData.data.subjects && marksData.data.subjects.length > 0) {
             let totalMarks = 0, totalMaxMarks = 0
@@ -99,6 +99,7 @@ const MyChildResultsPage = () => {
                 maxMarks: subject.maxMarks,
                 theoryScore: subject.theoryScore || 0,
                 practicalScore: subject.practicalScore || 0,
+                ceScore: subject.ceScore || 0,
                 obtainedMarks: subject.totalScore,
                 percentage: subject.percentage || (subject.maxMarks > 0 ? (subject.totalScore / subject.maxMarks) * 100 : 0),
                 grade: subject.grade

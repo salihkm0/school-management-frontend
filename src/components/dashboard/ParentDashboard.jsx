@@ -186,7 +186,7 @@ const ParentDashboard = () => {
   }
 
   const isLoading = dashboardLoading || childrenLoading
-  const children = dashboardData?.children || myChildren || []
+  const children = (dashboardData?.children && dashboardData.children.length > 0) ? dashboardData.children : (myChildren || [])
   const quickStats = dashboardData?.quickStats || {}
   const upcomingEvents = dashboardData?.upcomingEvents || []
   const announcements = dashboardData?.announcements || []

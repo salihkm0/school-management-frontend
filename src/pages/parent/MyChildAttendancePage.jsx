@@ -1,7 +1,7 @@
 // src/pages/parent/MyChildAttendancePage.jsx
 import React, { useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   CalendarIcon,
   ArrowLeftIcon,
@@ -12,12 +12,14 @@ import {
   ChartBarIcon
 } from '@heroicons/react/24/outline'
 import { fetchMyChildren } from '../../store/slices/parentSlice'
+import api from '../../services/api'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import * as XLSX from 'xlsx'
 
 const MyChildAttendancePage = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { myChildren, isLoading: childrenLoading } = useSelector((state) => state.parents || { myChildren: [] })
   
   const [selectedChild, setSelectedChild] = useState(null)
@@ -33,11 +35,15 @@ const MyChildAttendancePage = () => {
 
   useEffect(() => {
     if (myChildren.length > 0 && !selectedChild) {
-      const firstChild = myChildren[0]
-      setSelectedChild(firstChild)
-      loadAttendance(firstChild._id || firstChild.studentId)
+      const requestedStudentId = searchParams.get('studentId')
+      const matchedChild = requestedStudentId
+        ? myChildren.find(c => (c._id || c.studentId) === requestedStudentId)
+        : null
+      const targetChild = matchedChild || myChildren[0]
+      setSelectedChild(targetChild)
+      loadAttendance(targetChild._id || targetChild.studentId)
     }
-  }, [myChildren])
+  }, [myChildren, searchParams])
 
   const loadChildren = async () => {
     await dispatch(fetchMyChildren())
@@ -60,13 +66,15 @@ const MyChildAttendancePage = () => {
   const loadAttendance = async (childId) => {
     setIsLoading(true)
     try {
-      const token = localStorage.getItem('token')
-      const response = await fetch(`http://localhost:5055/api/attendance/student/${childId}`, {
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
-      })
-      const data = await response.json()
+      const response = await api.get(`/attendance/student/${childId}`)
+      const data = response.data
       const attendanceRecords = Array.isArray(data) ? data : (data.data || [])
       setAttendanceData(attendanceRecords)
+
+      const years = [...new Set(attendanceRecords.map(r => r.year).filter(Boolean))].sort((a, b) => b - a)
+      if (years.length > 0 && !years.includes(selectedYear)) {
+        setSelectedYear(years[0])
+      }
       
       const totalDays = attendanceRecords.reduce((sum, r) => sum + (r.totalWorkingDays || 0), 0)
       const totalPresent = attendanceRecords.reduce((sum, r) => sum + (r.presentDays || 0), 0)
