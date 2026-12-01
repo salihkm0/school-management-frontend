@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import administrationService from '../../services/administrationService';
-import { ShieldAlert, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ShieldAlert, Search, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const AuditLog = () => {
@@ -41,8 +41,14 @@ const AuditLog = () => {
     <div className="space-y-6 pb-12">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Global Audit Log</h1>
-          <p className="text-sm text-gray-400 mt-1">Track all sensitive operations across the system</p>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-white tracking-tight">Global Audit Log</h1>
+            <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-950/60 border border-emerald-800/60 text-emerald-400">
+              <Clock className="w-3 h-3 text-emerald-400" />
+              Retention: 3 Months (Auto-purged)
+            </span>
+          </div>
+          <p className="text-sm text-gray-400 mt-1">Track all sensitive operations across the system (auto-deleted after 90 days)</p>
         </div>
       </div>
 

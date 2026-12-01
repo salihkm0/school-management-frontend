@@ -21,6 +21,16 @@ const administrationService = {
     return response.data;
   },
 
+  getLogRetentionInfo: async (params) => {
+    const response = await api.get('/administration/system/logs/retention', { params });
+    return response.data;
+  },
+
+  cleanupOldLogs: async (daysToKeep = 90) => {
+    const response = await api.post('/administration/system/logs/cleanup', { daysToKeep });
+    return response.data;
+  },
+
   getUsers: async (params) => {
     const response = await api.get('/administration/users', { params });
     return response.data;
