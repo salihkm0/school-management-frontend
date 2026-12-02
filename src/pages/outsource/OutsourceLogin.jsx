@@ -9,7 +9,6 @@ import {
   Eye, 
   EyeOff, 
   ArrowRight, 
-  ShieldCheck, 
   CheckCircle2 
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -20,8 +19,8 @@ const OutsourceLogin = () => {
   const { isLoading, user, isAuthenticated } = useSelector((state) => state.auth);
 
   const [formData, setFormData] = useState({
-    email: 'outsource@gmail.com',
-    password: 'ppmhss@001',
+    email: '',
+    password: '',
     rememberMe: true,
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -38,15 +37,6 @@ const OutsourceLogin = () => {
       ...prev,
       [e.target.name]: e.target.value,
     }));
-  };
-
-  const fillDemoCredentials = () => {
-    setFormData({
-      email: 'outsource@gmail.com',
-      password: 'ppmhss@001',
-      rememberMe: true,
-    });
-    toast.success('Filled outsource demo credentials');
   };
 
   const handleSubmit = async (e) => {
@@ -105,24 +95,6 @@ const OutsourceLogin = () => {
             </p>
           </div>
 
-          {/* Quick Demo Credentials Pill */}
-          <div className="mb-6 bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-slate-600">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-              <div>
-                <span className="font-bold text-slate-800">Demo Account:</span>{' '}
-                <span className="font-mono text-slate-600">outsource@gmail.com</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={fillDemoCredentials}
-              className="text-[11px] font-bold text-primary-600 hover:text-primary-800 bg-primary-50 px-2.5 py-1 rounded-lg border border-primary-200 hover:bg-primary-100 transition-colors cursor-pointer"
-            >
-              Auto Fill
-            </button>
-          </div>
-
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Email */}
@@ -138,7 +110,7 @@ const OutsourceLogin = () => {
                   required
                   value={formData.email}
                   onChange={handleChange}
-                  placeholder="outsource@gmail.com"
+                  placeholder="Enter your email"
                   className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium text-slate-900"
                 />
               </div>
