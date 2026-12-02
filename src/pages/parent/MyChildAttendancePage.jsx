@@ -14,6 +14,7 @@ import {
 import { fetchMyChildren } from '../../store/slices/parentSlice'
 import api from '../../services/api'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
+import toast from 'react-hot-toast'
 import * as XLSX from 'xlsx'
 
 const MyChildAttendancePage = () => {
@@ -41,7 +42,7 @@ const MyChildAttendancePage = () => {
         : null
       const targetChild = matchedChild || myChildren[0]
       setSelectedChild(targetChild)
-      loadAttendance(targetChild._id || targetChild.studentId)
+      loadAttendance(targetChild._id || targetChild.studentId, targetChild)
     }
   }, [myChildren, searchParams])
 
@@ -59,16 +60,22 @@ const MyChildAttendancePage = () => {
     setSelectedChild(child)
     setAttendanceData([])
     setSummary(null)
-    await loadAttendance(childId)
+    await loadAttendance(childId, child)
     setLoadingChildId(null)
   }
 
-  const loadAttendance = async (childId) => {
+  const loadAttendance = async (childId, childObj = null) => {
     setIsLoading(true)
     try {
       const response = await api.get(`/attendance/student/${childId}`)
       const data = response.data
-      const attendanceRecords = Array.isArray(data) ? data : (data.data || [])
+      let attendanceRecords = Array.isArray(data) ? data : (data?.data || [])
+
+      // Fallback to monthlyBreakdown already loaded by getMyChildren if endpoint returns empty
+      if (attendanceRecords.length === 0 && childObj?.attendance?.monthlyBreakdown?.length > 0) {
+        attendanceRecords = childObj.attendance.monthlyBreakdown
+      }
+
       setAttendanceData(attendanceRecords)
 
       const years = [...new Set(attendanceRecords.map(r => r.year).filter(Boolean))].sort((a, b) => b - a)
@@ -81,7 +88,24 @@ const MyChildAttendancePage = () => {
       const overallPercentage = totalDays > 0 ? (totalPresent / totalDays) * 100 : 0
       
       setSummary({ totalDays, totalPresent, totalAbsent: totalDays - totalPresent, overallPercentage })
-    } catch (error) { console.error('Failed to load attendance:', error) }
+    } catch (error) {
+      console.error('Failed to load attendance:', error)
+      // Fallback to monthlyBreakdown if API request fails
+      if (childObj?.attendance?.monthlyBreakdown?.length > 0) {
+        const attendanceRecords = childObj.attendance.monthlyBreakdown
+        setAttendanceData(attendanceRecords)
+        const years = [...new Set(attendanceRecords.map(r => r.year).filter(Boolean))].sort((a, b) => b - a)
+        if (years.length > 0 && !years.includes(selectedYear)) {
+          setSelectedYear(years[0])
+        }
+        const totalDays = attendanceRecords.reduce((sum, r) => sum + (r.totalWorkingDays || 0), 0)
+        const totalPresent = attendanceRecords.reduce((sum, r) => sum + (r.presentDays || 0), 0)
+        const overallPercentage = totalDays > 0 ? (totalPresent / totalDays) * 100 : 0
+        setSummary({ totalDays, totalPresent, totalAbsent: totalDays - totalPresent, overallPercentage })
+      } else {
+        toast.error(error.response?.data?.message || 'Failed to load attendance records')
+      }
+    }
     finally { setIsLoading(false) }
   }
 
@@ -176,7 +200,9 @@ const MyChildAttendancePage = () => {
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-gray-900">{selectedChild.fullName || selectedChild.studentName}</h2>
-                <p className="text-xs text-gray-500">Class: {selectedChild.className || 'N/A'} | Roll: {selectedChild.rollNumber || 'N/A'}</p>
+                <p className="text-xs text-gray-500">
+                  Class: {selectedChild.classId?.displayName || (selectedChild.classId ? `${selectedChild.classId.name} ${selectedChild.classId.section || ''}`.trim() : selectedChild.className) || 'N/A'} | Roll: {selectedChild.rollNumber || 'N/A'}
+                </p>
               </div>
             </div>
           </div>
@@ -222,7 +248,7 @@ const MyChildAttendancePage = () => {
                       {availableYears.map(year => (<option key={year} value={year}>{year}</option>))}
                     </select>
                   </div>
-                  <button onClick={() => loadAttendance(selectedChild?._id || selectedChild?.studentId)} className="p-1.5 text-gray-400 hover:text-emerald-600 rounded-lg hover:bg-emerald-50">
+                  <button onClick={() => loadAttendance(selectedChild?._id || selectedChild?.studentId, selectedChild)} className="p-1.5 text-gray-400 hover:text-emerald-600 rounded-lg hover:bg-emerald-50">
                     <ArrowPathIcon className="w-4 h-4" />
                   </button>
                 </div>
