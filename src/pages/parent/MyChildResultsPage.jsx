@@ -79,10 +79,32 @@ const MyChildResultsPage = () => {
           const marksData = marksResponse.data
           
           if (marksData && marksData.data && marksData.data.subjects && marksData.data.subjects.length > 0) {
-            let totalMarks = 0, totalMaxMarks = 0
-            marksData.data.subjects.forEach(subject => {
-              totalMarks += subject.totalScore || 0
-              totalMaxMarks += subject.maxMarks || 0
+            let totalMarks = 0, totalMaxMarks = 0, totalTheory = 0, totalCE = 0
+            const mappedSubjects = marksData.data.subjects.map(subject => {
+              const theoryScore = Number(subject.theoryScore) || 0
+              const practicalScore = Number(subject.practicalScore) || 0
+              const ceScore = subject.ceScore !== undefined && subject.ceScore !== null
+                ? Number(subject.ceScore) || 0
+                : (Number(subject.ceMarks) || 0)
+              const obtainedMarks = Number(subject.totalScore) || (theoryScore + ceScore + practicalScore)
+              const maxMarks = Number(subject.maxMarks) || 0
+
+              totalMarks += obtainedMarks
+              totalMaxMarks += maxMarks
+              totalTheory += theoryScore
+              totalCE += ceScore
+
+              return {
+                subjectName: subject.subjectName,
+                maxMarks,
+                theoryScore,
+                practicalScore,
+                ceScore,
+                obtainedMarks,
+                isAbsent: Boolean(subject.isAbsent),
+                percentage: subject.percentage || (maxMarks > 0 ? (obtainedMarks / maxMarks) * 100 : 0),
+                grade: subject.grade
+              }
             })
             
             resultsList.push({
@@ -91,19 +113,13 @@ const MyChildResultsPage = () => {
               examType: exam.examType,
               term: exam.term,
               date: exam.startDate,
-              totalMarks, totalMaxMarks,
+              totalTheory,
+              totalCE,
+              totalMarks,
+              totalMaxMarks,
               percentage: totalMaxMarks > 0 ? (totalMarks / totalMaxMarks) * 100 : 0,
               grade: calculateGrade(totalMaxMarks > 0 ? (totalMarks / totalMaxMarks) * 100 : 0),
-              subjectResults: marksData.data.subjects.map(subject => ({
-                subjectName: subject.subjectName,
-                maxMarks: subject.maxMarks,
-                theoryScore: subject.theoryScore || 0,
-                practicalScore: subject.practicalScore || 0,
-                ceScore: subject.ceScore || 0,
-                obtainedMarks: subject.totalScore,
-                percentage: subject.percentage || (subject.maxMarks > 0 ? (subject.totalScore / subject.maxMarks) * 100 : 0),
-                grade: subject.grade
-              }))
+              subjectResults: mappedSubjects
             })
           }
         } catch (error) { console.error(`Failed to load marks for exam ${exam._id}:`, error) }
@@ -226,7 +242,9 @@ const MyChildResultsPage = () => {
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-gray-900">{selectedChild.fullName || selectedChild.studentName}</h2>
-                <p className="text-xs text-gray-500">Class: {selectedChild.className || 'N/A'} | Roll: {selectedChild.rollNumber || 'N/A'}</p>
+                <p className="text-xs text-gray-500">
+                  Class: {selectedChild.classId?.displayName || (selectedChild.classId ? `${selectedChild.classId.name} ${selectedChild.classId.section || ''}`.trim() : selectedChild.className) || 'N/A'} | Roll: {selectedChild.rollNumber || 'N/A'}
+                </p>
               </div>
             </div>
           </div>
@@ -265,7 +283,9 @@ const MyChildResultsPage = () => {
                       </div>
                       <div className="flex items-center gap-4">
                         <div className="text-right">
-                          <div className="text-sm font-semibold text-gray-900">{exam.percentage.toFixed(1)}%</div>
+                          <div className="text-sm font-semibold text-gray-900">
+                            {exam.totalMarks}/{exam.totalMaxMarks} ({exam.percentage.toFixed(1)}%)
+                          </div>
                           <span className={`inline-block px-1.5 py-0.5 text-xs rounded-md ${gradeColor}`}>{exam.grade}</span>
                         </div>
                         {isExpanded ? <ChevronUpIcon className="w-5 h-5 text-gray-400" /> : <ChevronDownIcon className="w-5 h-5 text-gray-400" />}
@@ -278,8 +298,13 @@ const MyChildResultsPage = () => {
                           <h4 className="text-sm font-semibold text-gray-900">Subject-wise Performance</h4>
                           <button onClick={() => {
                             const ws = XLSX.utils.json_to_sheet(exam.subjectResults.map(s => ({
-                              'Subject': s.subjectName, 'Max': s.maxMarks, 'Theory': s.theoryScore, 'Practical': s.practicalScore,
-                              'Total': s.obtainedMarks, 'Percentage': `${s.percentage?.toFixed(1)}%`, 'Grade': s.grade
+                              'Subject': s.subjectName,
+                              'TE': s.isAbsent ? 'AB' : s.theoryScore,
+                              'CE': s.ceScore,
+                              'Total': s.isAbsent ? 'AB' : s.obtainedMarks,
+                              'Max': s.maxMarks,
+                              'Percentage': `${s.percentage?.toFixed(1)}%`,
+                              'Grade': s.grade
                             })))
                             const wb = XLSX.utils.book_new()
                             XLSX.utils.book_append_sheet(wb, ws, `${exam.examName}_${selectedChild.fullName}`)
@@ -294,7 +319,8 @@ const MyChildResultsPage = () => {
                             <thead className="bg-gray-100">
                               <tr className="border-b border-gray-200">
                                 <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">Subject</th>
-                                <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">Theory</th>
+                                <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">TE</th>
+                                <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">CE</th>
                                 <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">Total</th>
                                 <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">Max</th>
                                 <th className="px-3 py-2 text-center text-xs font-medium text-gray-500">%</th>
@@ -305,14 +331,26 @@ const MyChildResultsPage = () => {
                               {exam.subjectResults.map((subject, idx) => (
                                 <tr key={idx} className="hover:bg-gray-50">
                                   <td className="px-3 py-2 text-sm font-medium text-gray-900">{subject.subjectName}</td>
-                                  <td className="px-3 py-2 text-center text-sm text-gray-600">{subject.theoryScore || 0}</td>
-                                  <td className="px-3 py-2 text-center text-sm font-semibold text-gray-800">{subject.obtainedMarks}</td>
+                                  <td className="px-3 py-2 text-center text-sm text-gray-600">{subject.isAbsent ? 'AB' : (subject.theoryScore ?? 0)}</td>
+                                  <td className="px-3 py-2 text-center text-sm text-gray-600">{subject.ceScore ?? 0}</td>
+                                  <td className="px-3 py-2 text-center text-sm font-semibold text-gray-800">{subject.isAbsent ? 'AB' : subject.obtainedMarks}</td>
                                   <td className="px-3 py-2 text-center text-sm text-gray-600">{subject.maxMarks}</td>
                                   <td className="px-3 py-2 text-center"><span className={`text-sm font-medium ${getPercentageColor(subject.percentage)}`}>{subject.percentage?.toFixed(1)}%</span></td>
                                   <td className="px-3 py-2 text-center"><span className={`inline-block px-2 py-0.5 text-xs rounded-md ${getGradeColor(subject.grade)}`}>{subject.grade}</span></td>
                                 </tr>
                               ))}
                             </tbody>
+                            <tfoot className="bg-gray-100/80 border-t-2 border-gray-200 font-semibold">
+                              <tr>
+                                <td className="px-3 py-2.5 text-sm text-gray-900">Grand Total</td>
+                                <td className="px-3 py-2.5 text-center text-sm text-gray-700">{exam.totalTheory ?? 0}</td>
+                                <td className="px-3 py-2.5 text-center text-sm text-gray-700">{exam.totalCE ?? 0}</td>
+                                <td className="px-3 py-2.5 text-center text-sm font-bold text-gray-900">{exam.totalMarks}</td>
+                                <td className="px-3 py-2.5 text-center text-sm text-gray-700">{exam.totalMaxMarks}</td>
+                                <td className="px-3 py-2.5 text-center"><span className={`text-sm font-bold ${getPercentageColor(exam.percentage)}`}>{exam.percentage.toFixed(1)}%</span></td>
+                                <td className="px-3 py-2.5 text-center"><span className={`inline-block px-2 py-0.5 text-xs rounded-md ${gradeColor}`}>{exam.grade}</span></td>
+                              </tr>
+                            </tfoot>
                           </table>
                         </div>
                       </div>

@@ -159,14 +159,16 @@ const Header = ({ toggleSidebar, isSidebarOpen, isMobile }) => {
             </div>
           )}
           
-          {/* Desktop Search - Hidden on mobile */}
-          <div className="hidden md:block">
-            <GlobalStudentSearch
-              variant="compact"
-              placeholder="Search student (name, reg no, adm no)..."
-              className="w-56 lg:w-72 xl:w-80"
-            />
-          </div>
+          {/* Desktop Search - Hidden on mobile and hidden for parents */}
+          {user?.role !== 'parent' && (
+            <div className="hidden md:block">
+              <GlobalStudentSearch
+                variant="compact"
+                placeholder="Search student (name, reg no, adm no)..."
+                className="w-56 lg:w-72 xl:w-80"
+              />
+            </div>
+          )}
         </div>
 
         {/* Right section - Actions */}

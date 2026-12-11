@@ -203,7 +203,11 @@ function App() {
         }>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="students/*" element={<StudentsPage />} />
+          <Route path="students/*" element={
+            <ProtectedRoute allowedRoles={['admin', 'staff']}>
+              <StudentsPage />
+            </ProtectedRoute>
+          } />
           <Route path="staff/*" element={<StaffPage />} />
           <Route path="classes/*" element={<ClassesPage />} />
           <Route path="exams/*" element={<ExamsPage />} />
