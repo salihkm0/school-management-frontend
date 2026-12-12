@@ -122,6 +122,49 @@ const notificationService = {
     })
     return response.data
   },
+
+  getStaffRecipients: async (group) => {
+    const response = await api.get('/notifications/staff-recipients', { params: { group } })
+    return response.data
+  },
+
+  sendToStaffGroup: async (group, title, message, type = 'info', data = {}, userIds = null) => {
+    const response = await api.post('/notifications/staff-group', {
+      group,
+      title,
+      message,
+      type,
+      data,
+      ...(Array.isArray(userIds) && userIds.length > 0 ? { userIds } : {})
+    })
+    return response.data
+  },
+
+  getStandardParents: async (standard) => {
+    const response = await api.get('/notifications/standard-parents', { params: { standard } })
+    return response.data
+  },
+
+  sendToStandard: async (standard, title, message, type = 'info', data = {}, userIds = null) => {
+    const response = await api.post('/notifications/standard', {
+      standard,
+      title,
+      message,
+      type,
+      data,
+      ...(Array.isArray(userIds) && userIds.length > 0 ? { userIds } : {})
+    })
+    return response.data
+  },
+
+  uploadAttachment: async (file) => {
+    const formData = new FormData()
+    formData.append('document', file)
+    const response = await api.post('/notifications/upload-attachment', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    return response.data
+  },
 }
 
 export default notificationService

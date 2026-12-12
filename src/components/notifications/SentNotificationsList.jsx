@@ -12,9 +12,15 @@ import {
   EyeIcon,
   CalendarIcon,
   UserIcon,
-  DocumentTextIcon
+  DocumentTextIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  TagIcon,
+  EnvelopeIcon,
+  PhoneIcon
 } from '@heroicons/react/24/outline'
 import LoadingSpinner from '../common/LoadingSpinner'
+import NotificationDetailsModal from './NotificationDetailsModal'
 
 const SentNotificationsList = () => {
   const { user } = useSelector((state) => state.auth)
@@ -95,6 +101,52 @@ const SentNotificationsList = () => {
     })
   }
 
+  const formatTargetGroup = (notification) => {
+    const group = notification.data?.targetGroup
+    if (group === 'class_teachers') return 'Class Teachers'
+    if (group === 'teachers') return 'Teachers'
+    if (group === 'all_staff') return 'All Staff'
+    if (group === 'standard_parents') return notification.data?.standardName ? `${notification.data.standardName} Parents` : 'Standard Parents'
+
+    const role = notification.recipientDetails?.role || notification.userId?.role
+    const className = notification.data?.className
+    const subjectName = notification.data?.subjectName
+
+    if (role === 'staff' || subjectName) {
+      if (subjectName && className) return `${subjectName} Teacher (${className})`
+      if (subjectName) return `${subjectName} Teacher`
+      if (className) {
+        return notification.recipientDetails?.isClassTeacher
+          ? `Class Teacher (${className})`
+          : `Staff (${className})`
+      }
+      return notification.recipientDetails?.isClassTeacher ? 'Class Teacher (Staff)' : 'Specific Staff'
+    }
+
+    if (className) return `Class Parents (${className})`
+    if (notification.data?.classId) return 'Class Parents'
+    if (role === 'parent') return 'Specific Parent'
+    return 'Specific User'
+  }
+
+  const getRecipientName = (notification) => {
+    return (
+      notification.recipientDetails?.name ||
+      notification.userId?.name ||
+      notification.userId?.fullName ||
+      'User'
+    )
+  }
+
+  const getRecipientRoleLabel = (notification) => {
+    const staffRole = notification.recipientDetails?.staffRole
+    const userRole = notification.recipientDetails?.role || notification.userId?.role || 'Unknown'
+    if (staffRole) {
+      return `${userRole} • ${staffRole.replace(/_/g, ' ')}`
+    }
+    return userRole
+  }
+
   if (isLoading && notifications.length === 0) return <LoadingSpinner />
 
   return (
@@ -141,14 +193,28 @@ const SentNotificationsList = () => {
                     <span className="text-lg flex-shrink-0">{getNotificationIcon(notification.type)}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-semibold text-gray-900">To: {notification.userId?.fullName || 'User'} - {notification.title}</h3>
+                        <h3 className="text-sm font-semibold text-gray-900">To: {getRecipientName(notification)} - {notification.title}</h3>
                         <span className={`inline-flex px-1.5 py-0.5 text-[10px] font-medium rounded-full ${getTypeBadge(notification.type)}`}>
                           {notification.type}
+                        </span>
+                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full ${
+                          notification.isRead ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {notification.isRead ? 'Read' : 'Unread'}
+                        </span>
+                        <span className="inline-flex px-1.5 py-0.5 text-[10px] font-medium rounded-full bg-gray-100 text-gray-600">
+                          {formatTargetGroup(notification)}
                         </span>
                       </div>
                       <p className="text-sm text-gray-600 mt-1 line-clamp-2">{notification.message}</p>
                       <div className="flex flex-wrap items-center gap-3 mt-2">
-                        <span className="text-xs text-gray-400">{formatRelativeTime(notification.createdAt)}</span>
+                        <span className="text-xs text-gray-400">Sent: {formatRelativeTime(notification.createdAt)}</span>
+                        {notification.isRead && notification.readAt && (
+                          <span className="text-xs text-emerald-600 inline-flex items-center gap-1">
+                            <CheckCircleIcon className="w-3.5 h-3.5" />
+                            Read: {formatDate(notification.readAt)}
+                          </span>
+                        )}
                         {notification.data?.from && <span className="text-xs text-gray-400">From: {notification.data.from}</span>}
                       </div>
                     </div>
@@ -232,82 +298,11 @@ const SentNotificationsList = () => {
 
       {/* Notification Details Modal */}
       {showModal && selectedNotification && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowModal(false)} />
-          <div className="relative bg-white rounded-lg shadow-xl max-w-lg w-full mx-auto overflow-hidden animate-in fade-in zoom-in duration-200">
-            {/* Modal Header */}
-            <div className={`px-5 py-4 border-b flex justify-between items-center ${getNotificationColor(selectedNotification.type)} border-t-0 border-r-0 border-b border-l-0`}>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">{getNotificationIcon(selectedNotification.type)}</span>
-                <h3 className="text-lg font-semibold text-gray-900">Notification Details</h3>
-              </div>
-              <button
-                onClick={() => setShowModal(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-5 space-y-4">
-              {/* Title */}
-              <div>
-                <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
-                  <h4 className="text-base font-bold text-gray-900">{selectedNotification.title}</h4>
-                  <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full ${getTypeBadge(selectedNotification.type)}`}>
-                    {selectedNotification.type}
-                  </span>
-                </div>
-                
-              </div>
-
-              {/* Message */}
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">
-                  {selectedNotification.message}
-                </p>
-              </div>
-
-              {/* Metadata */}
-              <div className="space-y-2 text-sm">
-                <div className="flex items-center gap-2 text-gray-500">
-                  <CalendarIcon className="w-4 h-4" />
-                  <span>Sent: {formatDate(selectedNotification.createdAt)}</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-500">
-                  <UserIcon className="w-4 h-4" />
-                  <span>To: {selectedNotification.userId?.fullName || 'User'} ({selectedNotification.userId?.role || 'Unknown role'})</span>
-                </div>
-              </div>
-
-              {/* Link if present */}
-              {selectedNotification.data?.link && (
-                <div className="pt-2">
-                  <a
-                    href={selectedNotification.data.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-emerald-600 hover:text-emerald-700"
-                  >
-                    <DocumentTextIcon className="w-4 h-4" />
-                    <span>View attached link</span>
-                  </a>
-                </div>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-5 py-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-2">
-              <button
-                onClick={() => setShowModal(false)}
-                className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <NotificationDetailsModal
+          notification={selectedNotification}
+          mode="sent"
+          onClose={() => setShowModal(false)}
+        />
       )}
     </div>
   )
