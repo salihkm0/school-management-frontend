@@ -5,7 +5,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { PencilIcon, ArrowLeftIcon, EnvelopeIcon, PhoneIcon, CalendarIcon, AcademicCapIcon, BriefcaseIcon, BuildingLibraryIcon, UserCircleIcon } from '@heroicons/react/24/outline'
 import { fetchStaffById, clearCurrentStaff } from '../../store/slices/staffSlice'
 import LoadingSpinner from '../common/LoadingSpinner'
-import { formatDate } from '../../utils/helpers'
+import { formatDate, formatDateTime, timeAgo } from '../../utils/helpers'
 
 const StaffDetails = () => {
   const dispatch = useDispatch()
@@ -69,6 +69,15 @@ const StaffDetails = () => {
           <InfoRow label="Gender" value={currentStaff.gender === 'M' ? 'Male' : currentStaff.gender === 'F' ? 'Female' : 'Other'} />
           <InfoRow label="Date of Birth" value={formatDate(currentStaff.dateOfBirth)} />
           <InfoRow label="Date of Joining" value={formatDate(currentStaff.dateOfJoining)} />
+          <InfoRow label="Account Status" value={currentStaff.isActive !== false ? 'Active' : 'Inactive'} />
+          <InfoRow
+            label="Last Active"
+            value={
+              (currentStaff.userId?.lastActive || currentStaff.userId?.lastLogin)
+                ? `${formatDateTime(currentStaff.userId?.lastActive || currentStaff.userId?.lastLogin)} (${timeAgo(currentStaff.userId?.lastActive || currentStaff.userId?.lastLogin)})`
+                : 'Never active'
+            }
+          />
         </SectionCard>
 
         <SectionCard title="Contact" icon={PhoneIcon}>

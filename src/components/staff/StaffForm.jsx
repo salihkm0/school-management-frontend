@@ -7,6 +7,7 @@ import { CheckIcon, XMarkIcon } from "@heroicons/react/24/solid";
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
 import { createStaff, updateStaff, fetchStaffById, clearCurrentStaff } from "../../store/slices/staffSlice";
 import { fetchRoles } from "../../services/staffService";
+import { formatDateTime } from "../../utils/helpers";
 import LoadingSpinner from "../common/LoadingSpinner";
 
 const StaffForm = () => {
@@ -56,8 +57,12 @@ const StaffForm = () => {
 
   const onSubmit = async (data) => {
     try {
-      if (isEditing) await dispatch(updateStaff({ id, data })).unwrap();
-      else await dispatch(createStaff(data)).unwrap();
+      const payload = { ...data };
+      if (isEditing && (!payload.password || !payload.password.trim())) {
+        delete payload.password;
+      }
+      if (isEditing) await dispatch(updateStaff({ id, data: payload })).unwrap();
+      else await dispatch(createStaff(payload)).unwrap();
       navigate("/staff");
     } catch (error) { console.error("Failed to save staff:", error); }
   };
@@ -66,9 +71,16 @@ const StaffForm = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
-      <div className="mb-5">
-        <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">{isEditing ? "Edit Staff" : "Add New Staff"}</h1>
-        <p className="text-sm text-gray-500 mt-0.5">{isEditing ? "Update staff information" : "Enter staff details"}</p>
+      <div className="mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">{isEditing ? "Edit Staff" : "Add New Staff"}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{isEditing ? "Update staff information and login credentials" : "Enter staff details"}</p>
+        </div>
+        {isEditing && currentStaff && (
+          <div className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5">
+            Last Active: <span className="font-medium text-gray-800">{(currentStaff.userId?.lastActive || currentStaff.userId?.lastLogin) ? formatDateTime(currentStaff.userId?.lastActive || currentStaff.userId?.lastLogin) : "Never active"}</span>
+          </div>
+        )}
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
@@ -129,11 +141,18 @@ const StaffForm = () => {
               </select>
            </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password {!isEditing && "*"}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                {isEditing ? "New Password " : "Password *"}
+                {isEditing && <span className="text-xs font-normal text-gray-400">(Leave blank to keep existing)</span>}
+              </label>
               <div className="relative">
                 <input 
                   type={showPassword ? "text" : "password"} 
-                  {...register("password", { required: !isEditing && "Password required", minLength: { value: 6, message: "Min 6 characters" } })} 
+                  placeholder={isEditing ? "Enter new password (optional)" : "Min 6 characters"}
+                  {...register("password", {
+                    required: !isEditing && "Password required",
+                    validate: (val) => !val || val.trim().length >= 6 || "Min 6 characters"
+                  })} 
                   className={`w-full px-3 py-2 text-sm border rounded-lg ${errors.password ? "border-rose-500" : "border-gray-200"} focus:outline-none focus:ring-1 focus:ring-emerald-500`} 
                 />
                 <button

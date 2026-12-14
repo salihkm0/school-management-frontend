@@ -22,6 +22,7 @@ import { fetchParentById, connectStudent, removeStudentConnection, updateStudent
 import { fetchStudents } from '../../store/slices/studentSlice'
 import LoadingSpinner from '../common/LoadingSpinner'
 import toast from 'react-hot-toast'
+import { formatDateTime, timeAgo } from '../../utils/helpers'
 
 const ParentDetails = () => {
   const { id } = useParams()
@@ -195,6 +196,26 @@ const ParentDetails = () => {
                 </div>
               </div>
             )}
+            <div className="flex items-start gap-2 pt-2 border-t border-gray-100">
+              <ClockIcon className="w-4 h-4 text-gray-400 mt-0.5" />
+              <div>
+                <p className="text-xs text-gray-500">Last Active</p>
+                <p className="text-sm text-gray-800">
+                  {(currentParent.userId?.lastActive || currentParent.userId?.lastLogin || currentParent.lastLogin)
+                    ? `${formatDateTime(currentParent.userId?.lastActive || currentParent.userId?.lastLogin || currentParent.lastLogin)} (${timeAgo(currentParent.userId?.lastActive || currentParent.userId?.lastLogin || currentParent.lastLogin)})`
+                    : 'Never active'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2">
+              <CheckCircleIcon className="w-4 h-4 text-gray-400 mt-0.5" />
+              <div>
+                <p className="text-xs text-gray-500">Account Status</p>
+                <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium mt-0.5 ${currentParent.isActive !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                  {currentParent.isActive !== false ? 'Active' : 'Inactive'}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 

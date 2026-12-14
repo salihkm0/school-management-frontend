@@ -22,6 +22,7 @@ import {
 import { registerParent, updateParent, fetchParentById, clearCurrentParent } from '../../store/slices/parentSlice'
 import LoadingSpinner from '../common/LoadingSpinner'
 import toast from 'react-hot-toast'
+import { formatDateTime } from '../../utils/helpers'
 
 const ParentForm = () => {
   const dispatch = useDispatch()
@@ -186,17 +187,24 @@ const ParentForm = () => {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
       {/* Header */}
-      <div className="flex items-center gap-3 mb-5">
-        <button 
-          onClick={() => navigate(isEditing ? `/parents/${id}` : '/parents')} 
-          className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
-        >
-          <ArrowLeftIcon className="w-5 h-5" />
-        </button>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">{isEditing ? 'Edit Parent' : 'Register Parent'}</h1>
-          <p className="text-sm text-gray-500 mt-0.5">{isEditing ? 'Update parent profile details, address, and student relationships' : 'Create a new parent account for the school'}</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => navigate(isEditing ? `/parents/${id}` : '/parents')} 
+            className="p-2 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            <ArrowLeftIcon className="w-5 h-5" />
+          </button>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold text-gray-900">{isEditing ? 'Edit Parent' : 'Register Parent'}</h1>
+            <p className="text-sm text-gray-500 mt-0.5">{isEditing ? 'Update parent profile details, password, and student relationships' : 'Create a new parent account for the school'}</p>
+          </div>
         </div>
+        {isEditing && currentParent && (
+          <div className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 self-start sm:self-auto">
+            Last Active: <span className="font-medium text-gray-800">{(currentParent.userId?.lastActive || currentParent.userId?.lastLogin || currentParent.lastLogin) ? formatDateTime(currentParent.userId?.lastActive || currentParent.userId?.lastLogin || currentParent.lastLogin) : 'Never active'}</span>
+          </div>
+        )}
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">

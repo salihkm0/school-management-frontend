@@ -21,6 +21,7 @@ import { fetchParents, removeStudentConnection, deleteParent } from '../../store
 import LoadingSpinner from '../common/LoadingSpinner'
 import toast from 'react-hot-toast'
 import useDebounce from '../../hooks/useDebounce'
+import { formatDate, formatDateTime, timeAgo } from '../../utils/helpers'
 
 const ParentList = () => {
   const dispatch = useDispatch()
@@ -211,6 +212,7 @@ const ParentList = () => {
                   <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Parent</th>
                   <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Contact</th>
                   <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Students</th>
+                  <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">Last Active</th>
                   <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">Registered</th>
                   <th className="px-3 sm:px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-12 sm:w-16">Actions</th>
                 </tr>
@@ -255,6 +257,19 @@ const ParentList = () => {
                           </span>
                         )}
                       </div>
+                    </td>
+                    <td className="px-3 sm:px-4 py-3 text-xs text-gray-600 hidden lg:table-cell">
+                      {(parent.userId?.lastActive || parent.userId?.lastLogin || parent.lastLogin) ? (
+                        <div>
+                          <div className="font-medium text-gray-800">{formatDateTime(parent.userId?.lastActive || parent.userId?.lastLogin || parent.lastLogin)}</div>
+                          <div className="text-[11px] text-gray-400">{timeAgo(parent.userId?.lastActive || parent.userId?.lastLogin || parent.lastLogin)}</div>
+                        </div>
+                      ) : (
+                        <span className="text-gray-400">Never</span>
+                      )}
+                    </td>
+                    <td className="px-3 sm:px-4 py-3 text-xs text-gray-500 hidden md:table-cell">
+                      {formatDate(parent.createdAt)}
                     </td>
                     <td className="px-3 sm:px-4 py-3 text-right">
                       {/* Desktop: Show eye, edit, and delete icons */}

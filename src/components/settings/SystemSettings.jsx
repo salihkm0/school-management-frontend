@@ -1,11 +1,21 @@
 import React, { useState, useEffect } from 'react'
-import { ShieldCheckIcon, ArrowPathIcon, CloudArrowDownIcon, CheckCircleIcon, ExclamationTriangleIcon, DevicePhoneMobileIcon, UserGroupIcon, PhoneIcon } from '@heroicons/react/24/outline'
+import { ShieldCheckIcon, ArrowPathIcon, CloudArrowDownIcon, CloudArrowUpIcon, CheckCircleIcon, ExclamationTriangleIcon, DevicePhoneMobileIcon, UserGroupIcon, PhoneIcon } from '@heroicons/react/24/outline'
 import toast from 'react-hot-toast'
 import administrationService from '../../services/administrationService'
 import Modal from '../common/Modal'
 
 const SystemSettings = () => {
   const [isBackupLoading, setIsBackupLoading] = useState(false)
+  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false)
+  const [backupScope, setBackupScope] = useState('all') // 'all' | 'academic_year'
+  const [academicYears, setAcademicYears] = useState([])
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState('')
+  const [isLoadingYears, setIsLoadingYears] = useState(false)
+  const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false)
+  const [restoreFile, setRestoreFile] = useState(null)
+  const [restoreMode, setRestoreMode] = useState('merge') // 'merge' | 'replace'
+  const [restoreConfirmed, setRestoreConfirmed] = useState(false)
+  const [isRestoreLoading, setIsRestoreLoading] = useState(false)
   const [isClearingCache, setIsClearingCache] = useState(false)
 
   // School Key Contacts State
@@ -108,16 +118,77 @@ const SystemSettings = () => {
     }
   }
 
+  const handleOpenBackupModal = async () => {
+    setIsBackupModalOpen(true)
+    if (academicYears.length === 0) {
+      setIsLoadingYears(true)
+      try {
+        const list = await administrationService.getAcademicYears()
+        const years = Array.isArray(list) ? list : []
+        setAcademicYears(years)
+        const current = years.find((y) => y.isCurrent) || years[0]
+        if (current?._id) {
+          setSelectedAcademicYearId(current._id)
+        }
+      } catch (error) {
+        toast.error('Failed to load academic years')
+      } finally {
+        setIsLoadingYears(false)
+      }
+    }
+  }
+
   const handleBackup = async () => {
+    if (backupScope === 'academic_year' && !selectedAcademicYearId) {
+      toast.error('Please select an academic year')
+      return
+    }
     setIsBackupLoading(true)
     try {
-      // Simulate backup - replace with actual API call
-      await new Promise(resolve => setTimeout(resolve, 2000))
-      toast.success('Database backup created successfully')
+      const target = backupScope === 'academic_year' ? selectedAcademicYearId : 'all'
+      const { blob, filename } = await administrationService.downloadDatabaseBackup(target)
+      const url = window.URL.createObjectURL(new Blob([blob], { type: 'application/zip' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+      toast.success('Database backup downloaded successfully')
+      setIsBackupModalOpen(false)
     } catch (error) {
-      toast.error('Failed to create backup')
+      toast.error(error.response?.data?.message || 'Failed to create backup')
     } finally {
       setIsBackupLoading(false)
+    }
+  }
+
+  const handleOpenRestoreModal = () => {
+    setRestoreFile(null)
+    setRestoreMode('merge')
+    setRestoreConfirmed(false)
+    setIsRestoreModalOpen(true)
+  }
+
+  const handleRestore = async () => {
+    if (!restoreFile) {
+      toast.error('Please select a .zip backup file')
+      return
+    }
+    if (!restoreConfirmed) {
+      toast.error('Please confirm before restoring')
+      return
+    }
+    setIsRestoreLoading(true)
+    try {
+      const res = await administrationService.restoreDatabaseBackup(restoreFile, restoreMode)
+      toast.success(res.message || 'Database restored successfully')
+      setIsRestoreModalOpen(false)
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to restore backup')
+    } finally {
+      setIsRestoreLoading(false)
     }
   }
 
@@ -160,13 +231,19 @@ const SystemSettings = () => {
         <div className="divide-y divide-gray-100">
           <div className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <p className="text-sm font-medium text-gray-900">Database Backup</p>
-              <p className="text-xs text-gray-500">Create a backup of the entire database</p>
+              <p className="text-sm font-medium text-gray-900">Database Backup & Restore</p>
+              <p className="text-xs text-gray-500">Download a backup (.zip) or restore lost data from a backup file</p>
             </div>
-            <button onClick={handleBackup} disabled={isBackupLoading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-50 transition-colors">
-              <CloudArrowDownIcon className="w-4 h-4" />
-              <span>{isBackupLoading ? 'Backing up...' : 'Backup Now'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={handleOpenRestoreModal} disabled={isRestoreLoading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 disabled:opacity-50 transition-colors">
+                <CloudArrowUpIcon className="w-4 h-4" />
+                <span>{isRestoreLoading ? 'Restoring...' : 'Restore Backup'}</span>
+              </button>
+              <button onClick={handleOpenBackupModal} disabled={isBackupLoading} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-50 transition-colors">
+                <CloudArrowDownIcon className="w-4 h-4" />
+                <span>{isBackupLoading ? 'Backing up...' : 'Backup Now'}</span>
+              </button>
+            </div>
           </div>
           
           <div className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -497,6 +574,209 @@ const SystemSettings = () => {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Database Backup Scope Modal */}
+      <Modal
+        isOpen={isBackupModalOpen}
+        onClose={() => !isBackupLoading && setIsBackupModalOpen(false)}
+        title="Download Database Backup (.zip)"
+        size="md"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-gray-500">
+            Choose whether to back up all database collections and records or filter academic records for a specific academic year.
+          </p>
+
+          <div className="space-y-2.5">
+            <label
+              className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                backupScope === 'all'
+                  ? 'border-emerald-500 bg-emerald-50/50'
+                  : 'border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="backupScope"
+                value="all"
+                checked={backupScope === 'all'}
+                onChange={() => setBackupScope('all')}
+                className="mt-1 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">All Data (Full Database)</p>
+                <p className="text-xs text-gray-500">Includes every collection and all academic years</p>
+              </div>
+            </label>
+
+            <label
+              className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                backupScope === 'academic_year'
+                  ? 'border-emerald-500 bg-emerald-50/50'
+                  : 'border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="backupScope"
+                value="academic_year"
+                checked={backupScope === 'academic_year'}
+                onChange={() => setBackupScope('academic_year')}
+                className="mt-1 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-gray-900">Specific Academic Year Data</p>
+                <p className="text-xs text-gray-500">Filters classes, students, exams, marks, and attendance for the selected year</p>
+              </div>
+            </label>
+          </div>
+
+          {backupScope === 'academic_year' && (
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Select Academic Year</label>
+              {isLoadingYears ? (
+                <p className="text-xs text-gray-500 py-2">Loading academic years...</p>
+              ) : (
+                <select
+                  value={selectedAcademicYearId}
+                  onChange={(e) => setSelectedAcademicYearId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white"
+                >
+                  {academicYears.length === 0 && <option value="">No academic years found</option>}
+                  {academicYears.map((yr) => (
+                    <option key={yr._id} value={yr._id}>
+                      {yr.name || yr.year} {yr.isCurrent ? '(Active)' : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+            <button
+              type="button"
+              disabled={isBackupLoading}
+              onClick={() => setIsBackupModalOpen(false)}
+              className="px-3 py-1.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isBackupLoading || (backupScope === 'academic_year' && !selectedAcademicYearId)}
+              onClick={handleBackup}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <CloudArrowDownIcon className="w-4 h-4" />
+              <span>{isBackupLoading ? 'Preparing ZIP...' : 'Download Backup (.zip)'}</span>
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Restore Database Backup Modal */}
+      <Modal
+        isOpen={isRestoreModalOpen}
+        onClose={() => !isRestoreLoading && setIsRestoreModalOpen(false)}
+        title="Restore Database Backup (.zip)"
+        size="md"
+      >
+        <div className="space-y-4">
+          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-start gap-2.5">
+            <ExclamationTriangleIcon className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800">
+              Upload a <strong>.zip</strong> backup file previously downloaded from this system to recover lost records.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-700 mb-1.5">Select Backup File (.zip)</label>
+            <input
+              type="file"
+              accept=".zip,application/zip"
+              onChange={(e) => setRestoreFile(e.target.files?.[0] || null)}
+              className="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-gray-200 rounded-lg p-1.5"
+            />
+            {restoreFile && (
+              <p className="text-xs text-emerald-700 mt-1">
+                Selected: <span className="font-medium">{restoreFile.name}</span> ({(restoreFile.size / 1024).toFixed(1)} KB)
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-gray-700">Restore Mode</label>
+            <label
+              className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                restoreMode === 'merge' ? 'border-emerald-500 bg-emerald-50/50' : 'border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="restoreMode"
+                value="merge"
+                checked={restoreMode === 'merge'}
+                onChange={() => setRestoreMode('merge')}
+                className="mt-1 text-emerald-600 focus:ring-emerald-500"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">Smart Merge & Auto-Resolve Conflicts (Recommended)</p>
+                <p className="text-xs text-gray-500">Restores lost records, fills missing fields in existing records, and automatically resolves duplicate/ID conflicts</p>
+              </div>
+            </label>
+
+            <label
+              className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                restoreMode === 'replace' ? 'border-rose-400 bg-rose-50/50' : 'border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              <input
+                type="radio"
+                name="restoreMode"
+                value="replace"
+                checked={restoreMode === 'replace'}
+                onChange={() => setRestoreMode('replace')}
+                className="mt-1 text-rose-600 focus:ring-rose-500"
+              />
+              <div>
+                <p className="text-sm font-medium text-gray-900">Full Replace</p>
+                <p className="text-xs text-rose-600">Clears each collection in the backup and replaces it completely with backup data</p>
+              </div>
+            </label>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={restoreConfirmed}
+              onChange={(e) => setRestoreConfirmed(e.target.checked)}
+              className="rounded text-emerald-600 focus:ring-emerald-500"
+            />
+            <span>I understand this will restore database records from the selected backup file</span>
+          </label>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
+            <button
+              type="button"
+              disabled={isRestoreLoading}
+              onClick={() => setIsRestoreModalOpen(false)}
+              className="px-3 py-1.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isRestoreLoading || !restoreFile || !restoreConfirmed}
+              onClick={handleRestore}
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <CloudArrowUpIcon className="w-4 h-4" />
+              <span>{isRestoreLoading ? 'Restoring...' : 'Upload & Restore'}</span>
+            </button>
+          </div>
+        </div>
       </Modal>
 
     </div>

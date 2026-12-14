@@ -109,6 +109,34 @@ const administrationService = {
   updateSchoolContacts: async (data) => {
     const response = await api.put('/app-config/school-contacts', data);
     return response.data;
+  },
+
+  getAcademicYears: async () => {
+    const response = await api.get('/academic-years');
+    return response.data?.data || response.data || [];
+  },
+
+  downloadDatabaseBackup: async (academicYearId = 'all') => {
+    const response = await api.get('/app-config/backup', {
+      params: { academicYearId },
+      responseType: 'blob',
+      timeout: 120000
+    });
+    const disposition = response.headers?.['content-disposition'] || '';
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match ? match[1] : `ppmhss-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+    return { blob: response.data, filename };
+  },
+
+  restoreDatabaseBackup: async (file, restoreMode = 'merge') => {
+    const formData = new FormData();
+    formData.append('backup', file);
+    formData.append('restoreMode', restoreMode);
+    const response = await api.post('/app-config/restore', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000
+    });
+    return response.data;
   }
 };
 

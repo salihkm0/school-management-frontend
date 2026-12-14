@@ -17,6 +17,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { fetchStaff, deleteStaff, forceDeleteStaff } from "../../store/slices/staffSlice";
 import { fetchRoles } from "../../services/staffService";
+import { formatDateTime, timeAgo } from "../../utils/helpers";
 import LoadingSpinner from "../common/LoadingSpinner";
 
 const StaffList = () => {
@@ -229,6 +230,7 @@ const StaffList = () => {
                 <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell">Staff Code</th>
                 <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
                 <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">Contact</th>
+                <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden xl:table-cell">Last Active</th>
                 <th className="px-3 sm:px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">Status</th>
                 <th className="px-3 sm:px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-12 sm:w-16">Actions</th>
               </tr>
@@ -236,7 +238,7 @@ const StaffList = () => {
             <tbody className="divide-y divide-gray-100">
               {staff.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-4 py-12 text-center">
+                  <td colSpan="8" className="px-4 py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <p className="text-sm text-gray-500">No staff found</p>
                       <Link to="/staff/new" className="text-sm text-emerald-600 hover:text-emerald-700 font-medium">Add your first staff →</Link>
@@ -264,6 +266,16 @@ const StaffList = () => {
                       <span className="block text-xs text-gray-400 font-normal">{s.employeeType || 'Permanent'}</span>
                     </td>
                     <td className="px-3 sm:px-4 py-3 text-sm text-gray-600 hidden lg:table-cell">{s.contact}</td>
+                    <td className="px-3 sm:px-4 py-3 text-xs text-gray-600 hidden xl:table-cell">
+                      {(s.userId?.lastActive || s.userId?.lastLogin) ? (
+                        <div>
+                          <div className="font-medium text-gray-800">{formatDateTime(s.userId?.lastActive || s.userId?.lastLogin)}</div>
+                          <div className="text-[11px] text-gray-400">{timeAgo(s.userId?.lastActive || s.userId?.lastLogin)}</div>
+                        </div>
+                      ) : (
+                        <span className="text-gray-400">Never</span>
+                      )}
+                    </td>
                     <td className="px-3 sm:px-4 py-3 hidden lg:table-cell">
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${s.isActive ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20" : "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20"}`}>
                         {s.isActive ? "Active" : "Inactive"}
